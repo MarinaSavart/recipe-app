@@ -30,7 +30,7 @@ function PrivateRoute({ children }: { children: ReactNode }) {
   const location = useLocation()
   if (user) return <>{children}</>
   if (isPublicRecipePath(location.pathname)) return <PublicLayout />
-  return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
 }
 
 /** Layout for logged-out visitors: a top bar with a login button, and the recipe page. */
