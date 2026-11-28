@@ -10,7 +10,8 @@ import { resolveMediaUrl } from '../utils/recipeDisplay'
 interface RecipeCardProps {
   recipe: RecipeListItem
   isLiked: boolean
-  onLikeToggle: (id: number) => void
+  /** Called after a like / unlike; without it, no like button is shown (logged-out visitors) */
+  onLikeToggle?: (id: number) => void
   /** Ingredients that matched a search, shown as "Contient : …" */
   matchedIngredients?: string[]
 }
@@ -25,7 +26,7 @@ export default function RecipeCard({ recipe, isLiked, onLikeToggle, matchedIngre
     e.stopPropagation()
     const wasLiked = liked
     setLiked(!wasLiked)
-    onLikeToggle(recipe.id)
+    onLikeToggle?.(recipe.id)
 
     const request = wasLiked ? unlikeRecipe(recipe.id) : likeRecipe(recipe.id)
     request.catch(() => setLiked(wasLiked))
@@ -91,13 +92,15 @@ export default function RecipeCard({ recipe, isLiked, onLikeToggle, matchedIngre
               <strong>{Math.round(recipe.fats_g)}</strong> lip.
             </span>
           )}
-          <button
-            className="recipe-card__like-btn"
-            onClick={handleLikeClick}
-            aria-label={liked ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-          >
-            {liked ? '❤️' : '🤍'}
-          </button>
+          {onLikeToggle && (
+            <button
+              className="recipe-card__like-btn"
+              onClick={handleLikeClick}
+              aria-label={liked ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+            >
+              {liked ? '❤️' : '🤍'}
+            </button>
+          )}
         </div>
       </div>
     </div>

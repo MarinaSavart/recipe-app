@@ -16,24 +16,24 @@ import MenuCreate from './pages/MenuCreate'
 import MenuDetail from './pages/MenuDetail'
 import MenuJoin from './pages/MenuJoin'
 import { getLikedRecipes } from './services/api'
-import { isPublicRecipePath } from './utils/auth'
+import { isPublicPath } from './utils/auth'
 
 type Theme = 'dark' | 'light'
 
 /**
  * Guards routes — redirects to /login when the user isn't logged in,
  * remembering the requested page (e.g. a menu invitation link) to come back to it.
- * Recipe detail pages stay reachable for visitors, in a minimal public layout.
+ * The home page and recipe pages stay reachable for visitors, in a minimal public layout.
  */
 function PrivateRoute({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const location = useLocation()
   if (user) return <>{children}</>
-  if (isPublicRecipePath(location.pathname)) return <PublicLayout />
+  if (isPublicPath(location.pathname)) return <PublicLayout />
   return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
 }
 
-/** Layout for logged-out visitors: a top bar with a login button, and the recipe page. */
+/** Layout for logged-out visitors: a top bar with a login button, the recipe list and recipe pages. */
 function PublicLayout() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -46,19 +46,20 @@ function PublicLayout() {
   return (
     <>
       <header className="public-header">
-        <span className="public-header__logo">
+        <button className="public-header__logo" onClick={() => navigate('/')}>
           🍽️ Mise en <span>Bouche</span>
-        </span>
+        </button>
         <button
           className="btn-primary btn-primary--sm"
-          onClick={() => navigate('/login', { state: { from: location.pathname } })}
+          onClick={() => navigate('/login', { state: { from: location.pathname + location.search } })}
         >
           Se connecter
         </button>
       </header>
       <main className="main main--public">
-        {/* Own route, so that RecipeDetail gets its :id param */}
+        {/* Own routes, so that pages get their params (e.g. RecipeDetail's :id) */}
         <Routes>
+          <Route path="/" element={<RecipeList />} />
           <Route path="/recipes/:id" element={<RecipeDetail />} />
         </Routes>
       </main>

@@ -135,12 +135,10 @@ export default function RecipeDetail({ onFavoritesChange }: RecipeDetailProps) {
   return (
     <div className="detail">
 
-      {/* Back */}
-      {user && (
-        <button className="detail__back" onClick={() => navigate('/')}>
-          ← Retour aux recettes
-        </button>
-      )}
+      {/* Back — the recipe list is public too */}
+      <button className="detail__back" onClick={() => navigate('/')}>
+        ← Retour aux recettes
+      </button>
 
       {/* Thumbnail */}
       {recipe.thumbnail_url ? (
