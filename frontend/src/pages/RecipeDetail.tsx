@@ -8,8 +8,13 @@ import type { Recipe } from '../types/recipe'
 import { formatQty, groupIngredientsBySection, parsePortionsParam, resolveMediaUrl } from '../utils/recipeDisplay'
 import { formatSourceAuthor, getPlatformLabel, sourceLinkLabel } from '../utils/platforms'
 
+interface RecipeDetailProps {
+  /** Called with +1 / -1 when the recipe is liked / unliked */
+  onFavoritesChange: (delta: number) => void
+}
+
 /** Full recipe view: details, macros, portions selector, ingredients, steps, and actions. */
-export default function RecipeDetail() {
+export default function RecipeDetail({ onFavoritesChange }: RecipeDetailProps) {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [recipe, setRecipe] = useState<Recipe | null>(null)
@@ -45,9 +50,11 @@ export default function RecipeDetail() {
       ? { ...prev, isLiked: !wasLiked, likesCount: prev.likesCount + (wasLiked ? -1 : 1) }
       : prev
     )
+    onFavoritesChange(wasLiked ? -1 : 1)
 
     const request = wasLiked ? unlikeRecipe(recipeId) : likeRecipe(recipeId)
     request.catch(() => {
+      onFavoritesChange(wasLiked ? 1 : -1)
       setRecipe(prev => prev
         ? { ...prev, isLiked: wasLiked, likesCount: prev.likesCount + (wasLiked ? 1 : -1) }
         : prev

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import Profile from './Profile'
@@ -8,6 +8,10 @@ import { calculateMacros, calculateTDEE } from '../utils/nutritionCalc'
 
 vi.mock('../services/api', () => ({
   getRecipes: vi.fn().mockResolvedValue([]),
+  getMyRecipes: vi.fn().mockResolvedValue([]),
+  getLikedRecipes: vi.fn().mockResolvedValue([]),
+  getUserGoals: vi.fn().mockResolvedValue(null),
+  saveUserGoals: vi.fn().mockResolvedValue(undefined),
 }))
 
 function renderProfile() {
@@ -27,8 +31,15 @@ function caloriesInput() {
     .querySelector('input') as HTMLInputElement
 }
 
+// Metrics and goals are stored per user, so the page needs a logged-in user
+const TEST_USER = { id: 1, email: 'test@example.com', name: 'Test', avatar_url: null }
+const METRICS_KEY = `personal_metrics_${TEST_USER.id}`
+const GOALS_KEY = `nutritional_goals_${TEST_USER.id}`
+
 beforeEach(() => {
   localStorage.clear()
+  localStorage.setItem('token', 'test-token')
+  localStorage.setItem('user', JSON.stringify(TEST_USER))
 })
 
 describe('Profile', () => {
@@ -41,7 +52,7 @@ describe('Profile', () => {
 
   it('migrates legacy French-named metrics from localStorage into the new camelCase shape', () => {
     localStorage.setItem(
-      'personal_metrics',
+      METRICS_KEY,
       JSON.stringify({
         sexe: 'femme',
         age: 30,
@@ -75,7 +86,7 @@ describe('Profile', () => {
   // and silently get reset to the default of 3.
   it('migrates the pre-rename "weeklysessions" field so saved session counts are not lost', () => {
     localStorage.setItem(
-      'personal_metrics',
+      METRICS_KEY,
       JSON.stringify({
         gender: 'homme',
         age: 28,
@@ -105,7 +116,7 @@ describe('Profile', () => {
   it('recalculates the daily macros automatically when metrics change and the goal is not personnalise', async () => {
     const user = userEvent.setup()
     localStorage.setItem(
-      'personal_metrics',
+      METRICS_KEY,
       JSON.stringify({
         gender: 'homme',
         age: 28,
@@ -144,7 +155,7 @@ describe('Profile', () => {
   it('does not overwrite manually edited macros once the goal is personnalise', async () => {
     const user = userEvent.setup()
     localStorage.setItem(
-      'personal_metrics',
+      METRICS_KEY,
       JSON.stringify({
         gender: 'homme',
         age: 28,
@@ -156,6 +167,8 @@ describe('Profile', () => {
       })
     )
     renderProfile()
+    // Let the async goals load settle so it can't overwrite the manual edit below
+    await act(async () => {})
 
     await user.clear(caloriesInput())
     await user.type(caloriesInput(), '1800')
@@ -175,7 +188,7 @@ describe('Profile', () => {
     await user.click(screen.getByRole('button', { name: /Sauvegarder mes métriques/ }))
 
     expect(screen.getByText(/Métriques sauvegardées/)).toBeInTheDocument()
-    expect(localStorage.getItem('personal_metrics')).not.toBeNull()
+    expect(localStorage.getItem(METRICS_KEY)).not.toBeNull()
   })
 
   it('saves goals to localStorage and shows a confirmation', async () => {
@@ -184,7 +197,7 @@ describe('Profile', () => {
 
     await user.click(screen.getByRole('button', { name: /Sauvegarder mes objectifs/ }))
 
-    expect(screen.getByText(/^✅ Sauvegardé/)).toBeInTheDocument()
-    expect(localStorage.getItem('nutritional_goals')).not.toBeNull()
+    expect(await screen.findByText(/^✅ Sauvegardé/)).toBeInTheDocument()
+    expect(localStorage.getItem(GOALS_KEY)).not.toBeNull()
   })
 })
