@@ -1,17 +1,35 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import MacroBox from '../components/MacroBox'
+import { useAuth } from '../context/AuthContext'
 import { useConfirm } from '../hooks/useConfirm'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { getRecipe, deleteRecipe, likeRecipe, unlikeRecipe } from '../services/api'
 import type { Recipe } from '../types/recipe'
 import { formatQty, groupIngredientsBySection, parsePortionsParam, resolveMediaUrl } from '../utils/recipeDisplay'
 import { formatSourceAuthor, getPlatformLabel, sourceLinkLabel } from '../utils/platforms'
+import { buildRecipeShareUrl, shareRecipe } from '../utils/share'
+
+/** Short-lived feedback on the share button, on desktop where the link is copied */
+type ShareFeedback = 'idle' | 'copied' | 'failed'
+
+const SHARE_LABELS: Record<ShareFeedback, string> = {
+  idle: '🔗 Partager',
+  copied: '✅ Lien copié',
+  failed: '⚠️ Copie impossible',
+}
+
+interface RecipeDetailProps {
+  /** Called with +1 / -1 when the recipe is liked / unliked (absent for logged-out visitors) */
+  onFavoritesChange?: (delta: number) => void
+}
 
 /** Full recipe view: details, macros, portions selector, ingredients, steps, and actions. */
-export default function RecipeDetail() {
+export default function RecipeDetail({ onFavoritesChange }: RecipeDetailProps) {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  // Logged-out visitors can read the recipe, but not edit, delete or like it
+  const { user } = useAuth()
   const [recipe, setRecipe] = useState<Recipe | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -20,6 +38,7 @@ export default function RecipeDetail() {
   useWakeLock()
   const [deleting, setDeleting] = useState(false)
   const [portions, setPortions] = useState<number>(1)
+  const [shareFeedback, setShareFeedback] = useState<ShareFeedback>('idle')
   // Opened from a menu: start with the portions the menu plans to cook (?portions=3)
   const [searchParams] = useSearchParams()
   const linkedPortions = parsePortionsParam(searchParams.get('portions'))
@@ -45,14 +64,31 @@ export default function RecipeDetail() {
       ? { ...prev, isLiked: !wasLiked, likesCount: prev.likesCount + (wasLiked ? -1 : 1) }
       : prev
     )
+    onFavoritesChange?.(wasLiked ? -1 : 1)
 
     const request = wasLiked ? unlikeRecipe(recipeId) : likeRecipe(recipeId)
     request.catch(() => {
+      onFavoritesChange?.(wasLiked ? 1 : -1)
       setRecipe(prev => prev
         ? { ...prev, isLiked: wasLiked, likesCount: prev.likesCount + (wasLiked ? 1 : -1) }
         : prev
       )
     })
+  }
+
+  /** Opens the phone's share sheet, or copies the link on desktop and says so briefly. */
+  async function handleShare() {
+    if (!recipe) return
+    let feedback: ShareFeedback = 'idle'
+    try {
+      const outcome = await shareRecipe(recipe.title, buildRecipeShareUrl(window.location.origin, recipe.id))
+      if (outcome === 'copied') feedback = 'copied'
+    } catch {
+      feedback = 'failed'
+    }
+    if (feedback === 'idle') return
+    setShareFeedback(feedback)
+    setTimeout(() => setShareFeedback('idle'), 2000)
   }
 
   /** Confirms and deletes the recipe, then navigates back to the recipe list. */
@@ -93,14 +129,18 @@ export default function RecipeDetail() {
   if (!recipe) return null
 
   const totalTime = (recipe.prep_time_minutes ?? 0) + (recipe.cook_time_minutes ?? 0)
+  // Only the author can edit or delete the recipe (the backend enforces it too)
+  const isAuthor = user !== null && user.id === recipe.user_id
   
   return (
     <div className="detail">
 
       {/* Back */}
-      <button className="detail__back" onClick={() => navigate('/')}>
-        ← Retour aux recettes
-      </button>
+      {user && (
+        <button className="detail__back" onClick={() => navigate('/')}>
+          ← Retour aux recettes
+        </button>
+      )}
 
       {/* Thumbnail */}
       {recipe.thumbnail_url ? (
@@ -128,27 +168,38 @@ export default function RecipeDetail() {
         </a>
       )}
 
-      {/* Actions */}
+      {/* Actions — sharing is open to everyone, the rest to logged-in users */}
       <div className="detail__actions">
-        <button
-          className="btn-ghost"
-          onClick={() => navigate(`/recipes/${recipe.id}/edit`)}
-        >
-          ✏️ Modifier
+        <button className="btn-ghost" onClick={handleShare}>
+          {SHARE_LABELS[shareFeedback]}
         </button>
-        <button
-          className="btn-ghost btn-ghost--danger"
-          onClick={handleDelete}
-          disabled={deleting}
-        >
-          {deleting ? '⏳ Suppression…' : '🗑 Supprimer'}
-        </button>
-        <button
-          className="btn-ghost"
-          onClick={handleLikeToggle}
-        >
-          {recipe.isLiked ? '❤️ Retirer des favoris' : '🤍 Ajouter aux favoris'}
-        </button>
+        {user && (
+          <>
+            {isAuthor && (
+              <>
+                <button
+                  className="btn-ghost"
+                  onClick={() => navigate(`/recipes/${recipe.id}/edit`)}
+                >
+                  ✏️ Modifier
+                </button>
+                <button
+                  className="btn-ghost btn-ghost--danger"
+                  onClick={handleDelete}
+                  disabled={deleting}
+                >
+                  {deleting ? '⏳ Suppression…' : '🗑 Supprimer'}
+                </button>
+              </>
+            )}
+            <button
+              className="btn-ghost"
+              onClick={handleLikeToggle}
+            >
+              {recipe.isLiked ? '❤️ Retirer des favoris' : '🤍 Ajouter aux favoris'}
+            </button>
+          </>
+        )}
       </div>
 
       {/* Macros */}

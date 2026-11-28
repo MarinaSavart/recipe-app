@@ -8,13 +8,15 @@ import { searchRecipesByTitleOrIngredient } from '../utils/recipeSearch'
 
 interface RecipeListProps {
   onCountChange: (count: number) => void
+  /** Called with +1 / -1 when a recipe is liked / unliked */
+  onFavoritesChange: (delta: number) => void
 }
 
 /**
  * Displays all recipes visible to the current user as a grid of cards,
  * searchable by title or ingredient and filterable by category.
  */
-export default function RecipeList({ onCountChange }: RecipeListProps) {
+export default function RecipeList({ onCountChange, onFavoritesChange }: RecipeListProps) {
   const [recipes, setRecipes] = useState<RecipeSearchItem[]>([])
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(true)
@@ -23,7 +25,6 @@ export default function RecipeList({ onCountChange }: RecipeListProps) {
   const navigate = useNavigate()
 
   useEffect(() => {
-    setLoading(true)
     getRecipes(activeCategory ?? undefined)
       .then((data) => {
         setRecipes(data)
@@ -36,8 +37,17 @@ export default function RecipeList({ onCountChange }: RecipeListProps) {
   const results = searchRecipesByTitleOrIngredient(recipes, query)
   const searching = query.trim() !== ''
 
-  /** Toggles a recipe's liked state in the local list. */
+  /** Switches the category filter, showing the loader until the new list arrives. */
+  function handleCategoryChange(category: CategoryKey | null) {
+    if (category === activeCategory) return
+    setLoading(true)
+    setActiveCategory(category)
+  }
+
+  /** Toggles a recipe's liked state in the local list and updates the favorites count. */
   function handleLikeToggle(id: number) {
+    const target = recipes.find(r => r.id === id)
+    if (target) onFavoritesChange(target.isLiked ? -1 : 1)
     setRecipes(prev => prev.map(r => r.id === id ? { ...r, isLiked: !r.isLiked } : r))
   }
 
@@ -69,7 +79,7 @@ export default function RecipeList({ onCountChange }: RecipeListProps) {
       <div className="category-filters">
         <button
           className={`category-filters__btn ${activeCategory === null ? 'category-filters__btn--active' : ''}`}
-          onClick={() => setActiveCategory(null)}
+          onClick={() => handleCategoryChange(null)}
         >
           Toutes
         </button>
@@ -77,7 +87,7 @@ export default function RecipeList({ onCountChange }: RecipeListProps) {
           <button
             key={c.key}
             className={`category-filters__btn ${activeCategory === c.key ? 'category-filters__btn--active' : ''}`}
-            onClick={() => setActiveCategory(c.key)}
+            onClick={() => handleCategoryChange(c.key)}
           >
             {c.label}
           </button>

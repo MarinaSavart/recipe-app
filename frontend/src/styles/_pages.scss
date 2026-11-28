@@ -15,6 +15,16 @@
 
   &--collapsed { margin-left: $navbar-width-collapsed; }
 
+  // Logged-out recipe page: no navbar, content below the fixed public header
+  &--public {
+    margin-left: 0;
+    padding-top: calc(#{$mobile-header-height} + #{$spacing-2xl});
+
+    @media (max-width: 768px) {
+      padding-top: calc(#{$mobile-header-height} + #{$spacing-lg});
+    }
+  }
+
   @media (max-width: 768px) {
     margin-left: 0 !important;
     padding: $spacing-lg;
@@ -887,6 +897,31 @@
 
 @media (min-width: 769px) {
   .mobile-header { display: none; }
+}
+
+// ── Public header (logged-out visitors) ───────────────────────────────────────
+.public-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 60;
+  height: $mobile-header-height;
+  padding: 0 $spacing-lg;
+  background: $surface;
+  border-bottom: 1px solid $border;
+
+  &__logo {
+    font-family: $font-display;
+    font-size: 18px;
+    font-weight: 700;
+    color: $amber;
+    white-space: nowrap;
+
+    span { color: $text; font-style: italic; }
+  }
 }
 
 @keyframes spin     { to { transform: rotate(360deg); } }

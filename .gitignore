@@ -1,1 +1,4 @@
 .env
+
+# Browser test artifacts (playwright-cli snapshots and console logs)
+.playwright-cli/

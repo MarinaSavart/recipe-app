@@ -37,6 +37,8 @@ export interface Step {
 /** Full recipe shape — used on the detail page. */
 export interface Recipe {
   id: number
+  /** Author of the recipe — the only one allowed to edit or delete it */
+  user_id: number
   title: string
   description: string | null
   source_url: string | null

@@ -1,3 +1,17 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/recipes/:id(\\d+)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Facebot|TelegramBot|Twitterbot|Slackbot|Discordbot|LinkedInBot).*"
+        }
+      ],
+      "missing": [{ "type": "query", "key": "view" }],
+      "destination": "https://southcriminals.tail6b79d2.ts.net/share/recipes/:id"
+    },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
 }

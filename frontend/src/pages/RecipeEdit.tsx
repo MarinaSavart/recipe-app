@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import IngredientNameInput from '../components/IngredientNameInput'
+import { useAuth } from '../context/AuthContext'
 import { createRecipe, getRecipe, searchCiqual, updateRecipe, uploadPhoto } from '../services/api'
 import type { CiqualFood, Recipe, Ingredient, Step, UpdateRecipePayload } from '../types/recipe'
 import { CATEGORIES, type CategoryKey } from '../utils/categories'
@@ -25,6 +26,7 @@ export default function RecipeEdit() {
   const { id } = useParams<{ id: string }>()
   const isNew = id === undefined
   const navigate = useNavigate()
+  const { user } = useAuth()
 
   const [recipe, setRecipe] = useState<Recipe | null>(null)
   const [loading, setLoading] = useState(!isNew)
@@ -62,6 +64,11 @@ export default function RecipeEdit() {
     if (!id) return
     getRecipe(Number(id))
       .then((data) => {
+        // Only the author can edit: others are sent back to the read-only recipe page
+        if (data.user_id !== user?.id) {
+          navigate(`/recipes/${data.id}`, { replace: true })
+          return
+        }
         setRecipe(data)
         setTitle(data.title)
         setDescription(data.description ?? '')
@@ -81,7 +88,7 @@ export default function RecipeEdit() {
       })
       .catch((e) => showToast(e.message, 'error'))
       .finally(() => setLoading(false))
-  }, [id])
+  }, [id, user?.id, navigate])
 
   // ── Photo ──────────────────────────────────────────────────────────────────
 

@@ -90,6 +90,7 @@ class RecipeCreate(RecipeBase):
 class RecipeOut(RecipeBase):
     # what the API returns — includes relationships and timestamps
     id: int
+    user_id: int  # the author: lets the frontend show edit/delete to them only
     ingredients: list[IngredientOut] = []
     steps: list[StepOut] = []
     is_liked: bool
