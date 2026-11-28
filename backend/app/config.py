@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     # Optional regex for dynamic origins (e.g. Vercel preview deployments)
     ALLOWED_ORIGIN_REGEX: Optional[str] = None
 
+    # Public URLs, used to build absolute links in share previews (no trailing slash).
+    # Not derived from the request: behind Tailscale Funnel, FastAPI only sees plain http
+    FRONTEND_URL: str = "http://localhost:5173"
+    PUBLIC_API_URL: str = "http://localhost:8742"
+
     # Netscape cookies file for yt-dlp, used instead of browser cookies
     # when set (e.g. on a server without a browser)
     COOKIES_FILE: Optional[str] = None

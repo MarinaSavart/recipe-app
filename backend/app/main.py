@@ -15,6 +15,7 @@ from app.models import menu as menu_models  # noqa: F401
 from app.routers.menus import router as menus_router
 from app.routers.users import router as users_router
 from app.routers.ciqual import router as ciqual_router
+from app.routers.share import router as share_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -54,6 +55,7 @@ app.include_router(auth_router)
 app.include_router(menus_router)
 app.include_router(users_router)
 app.include_router(ciqual_router)
+app.include_router(share_router)
 
 # ── Health check ───────────────────────────────────────────────────────────────
 @app.get("/health")
