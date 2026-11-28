@@ -22,6 +22,8 @@ export async function shareRecipe(title: string, url: string): Promise<ShareOutc
   }
   await navigator.clipboard.writeText(url)
   return 'copied'
+}
+
 const URL_PATTERN = /https?:\/\/[^\s"'<>]+/
 
 /**
