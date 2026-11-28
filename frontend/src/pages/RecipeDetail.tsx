@@ -103,6 +103,8 @@ export default function RecipeDetail({ onFavoritesChange }: RecipeDetailProps) {
   if (!recipe) return null
 
   const totalTime = (recipe.prep_time_minutes ?? 0) + (recipe.cook_time_minutes ?? 0)
+  // Only the author can edit or delete the recipe (the backend enforces it too)
+  const isAuthor = user !== null && user.id === recipe.user_id
   
   return (
     <div className="detail">
@@ -144,19 +146,23 @@ export default function RecipeDetail({ onFavoritesChange }: RecipeDetailProps) {
       <div className="detail__actions">
         {user && (
           <>
-            <button
-              className="btn-ghost"
-              onClick={() => navigate(`/recipes/${recipe.id}/edit`)}
-            >
-              ✏️ Modifier
-            </button>
-            <button
-              className="btn-ghost btn-ghost--danger"
-              onClick={handleDelete}
-              disabled={deleting}
-            >
-              {deleting ? '⏳ Suppression…' : '🗑 Supprimer'}
-            </button>
+            {isAuthor && (
+              <>
+                <button
+                  className="btn-ghost"
+                  onClick={() => navigate(`/recipes/${recipe.id}/edit`)}
+                >
+                  ✏️ Modifier
+                </button>
+                <button
+                  className="btn-ghost btn-ghost--danger"
+                  onClick={handleDelete}
+                  disabled={deleting}
+                >
+                  {deleting ? '⏳ Suppression…' : '🗑 Supprimer'}
+                </button>
+              </>
+            )}
             <button
               className="btn-ghost"
               onClick={handleLikeToggle}
