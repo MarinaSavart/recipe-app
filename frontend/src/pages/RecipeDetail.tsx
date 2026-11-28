@@ -8,6 +8,16 @@ import { getRecipe, deleteRecipe, likeRecipe, unlikeRecipe } from '../services/a
 import type { Recipe } from '../types/recipe'
 import { formatQty, groupIngredientsBySection, parsePortionsParam, resolveMediaUrl } from '../utils/recipeDisplay'
 import { formatSourceAuthor, getPlatformLabel, sourceLinkLabel } from '../utils/platforms'
+import { buildRecipeShareUrl, shareRecipe } from '../utils/share'
+
+/** Short-lived feedback on the share button, on desktop where the link is copied */
+type ShareFeedback = 'idle' | 'copied' | 'failed'
+
+const SHARE_LABELS: Record<ShareFeedback, string> = {
+  idle: '🔗 Partager',
+  copied: '✅ Lien copié',
+  failed: '⚠️ Copie impossible',
+}
 
 interface RecipeDetailProps {
   /** Called with +1 / -1 when the recipe is liked / unliked (absent for logged-out visitors) */
@@ -28,6 +38,7 @@ export default function RecipeDetail({ onFavoritesChange }: RecipeDetailProps) {
   useWakeLock()
   const [deleting, setDeleting] = useState(false)
   const [portions, setPortions] = useState<number>(1)
+  const [shareFeedback, setShareFeedback] = useState<ShareFeedback>('idle')
   // Opened from a menu: start with the portions the menu plans to cook (?portions=3)
   const [searchParams] = useSearchParams()
   const linkedPortions = parsePortionsParam(searchParams.get('portions'))
@@ -63,6 +74,21 @@ export default function RecipeDetail({ onFavoritesChange }: RecipeDetailProps) {
         : prev
       )
     })
+  }
+
+  /** Opens the phone's share sheet, or copies the link on desktop and says so briefly. */
+  async function handleShare() {
+    if (!recipe) return
+    let feedback: ShareFeedback = 'idle'
+    try {
+      const outcome = await shareRecipe(recipe.title, buildRecipeShareUrl(window.location.origin, recipe.id))
+      if (outcome === 'copied') feedback = 'copied'
+    } catch {
+      feedback = 'failed'
+    }
+    if (feedback === 'idle') return
+    setShareFeedback(feedback)
+    setTimeout(() => setShareFeedback('idle'), 2000)
   }
 
   /** Confirms and deletes the recipe, then navigates back to the recipe list. */
@@ -142,8 +168,11 @@ export default function RecipeDetail({ onFavoritesChange }: RecipeDetailProps) {
         </a>
       )}
 
-      {/* Actions — logged-in users only */}
+      {/* Actions — sharing is open to everyone, the rest to logged-in users */}
       <div className="detail__actions">
+        <button className="btn-ghost" onClick={handleShare}>
+          {SHARE_LABELS[shareFeedback]}
+        </button>
         {user && (
           <>
             {isAuthor && (
