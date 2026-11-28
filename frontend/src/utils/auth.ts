@@ -1,3 +1,5 @@
+import { matchPath } from 'react-router-dom'
+
 /**
  * Page to go to after logging in / registering: the one requested before being
  * sent to /login (router state `{ from }`), else the home page.
@@ -9,4 +11,10 @@ export function redirectAfterAuth(state: unknown): string {
     if (typeof from === 'string' && from.startsWith('/') && !from.startsWith('//')) return from
   }
   return '/'
+}
+
+/** True for a recipe detail page (/recipes/42), which anyone can view without logging in. */
+export function isPublicRecipePath(pathname: string): boolean {
+  const match = matchPath('/recipes/:id', pathname)
+  return match !== null && /^\d+$/.test(match.params.id ?? '')
 }

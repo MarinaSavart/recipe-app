@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { ReactNode } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import Navbar from './components/Navbar'
 import RecipeList from './pages/RecipeList'
@@ -16,17 +16,54 @@ import MenuCreate from './pages/MenuCreate'
 import MenuDetail from './pages/MenuDetail'
 import MenuJoin from './pages/MenuJoin'
 import { getLikedRecipes } from './services/api'
+import { isPublicRecipePath } from './utils/auth'
 
 type Theme = 'dark' | 'light'
 
 /**
  * Guards routes — redirects to /login when the user isn't logged in,
  * remembering the requested page (e.g. a menu invitation link) to come back to it.
+ * Recipe detail pages stay reachable for visitors, in a minimal public layout.
  */
 function PrivateRoute({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const location = useLocation()
-  return user ? <>{children}</> : <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (user) return <>{children}</>
+  if (isPublicRecipePath(location.pathname)) return <PublicLayout />
+  return <Navigate to="/login" replace state={{ from: location.pathname }} />
+}
+
+/** Layout for logged-out visitors: a top bar with a login button, and the recipe page. */
+function PublicLayout() {
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  // Visitors get the theme stored on this device (dark by default), like the main layout
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') ?? 'dark')
+  }, [])
+
+  return (
+    <>
+      <header className="public-header">
+        <span className="public-header__logo">
+          🍽️ Mise en <span>Bouche</span>
+        </span>
+        <button
+          className="btn-primary btn-primary--sm"
+          onClick={() => navigate('/login', { state: { from: location.pathname } })}
+        >
+          Se connecter
+        </button>
+      </header>
+      <main className="main main--public">
+        {/* Own route, so that RecipeDetail gets its :id param */}
+        <Routes>
+          <Route path="/recipes/:id" element={<RecipeDetail />} />
+        </Routes>
+      </main>
+    </>
+  )
 }
 
 /** Main authenticated layout: navbar, mobile menu, theme toggle, and routed pages. */

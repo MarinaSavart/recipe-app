@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import MacroBox from '../components/MacroBox'
+import { useAuth } from '../context/AuthContext'
 import { useConfirm } from '../hooks/useConfirm'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { getRecipe, deleteRecipe, likeRecipe, unlikeRecipe } from '../services/api'
@@ -9,14 +10,16 @@ import { formatQty, groupIngredientsBySection, parsePortionsParam, resolveMediaU
 import { formatSourceAuthor, getPlatformLabel, sourceLinkLabel } from '../utils/platforms'
 
 interface RecipeDetailProps {
-  /** Called with +1 / -1 when the recipe is liked / unliked */
-  onFavoritesChange: (delta: number) => void
+  /** Called with +1 / -1 when the recipe is liked / unliked (absent for logged-out visitors) */
+  onFavoritesChange?: (delta: number) => void
 }
 
 /** Full recipe view: details, macros, portions selector, ingredients, steps, and actions. */
 export default function RecipeDetail({ onFavoritesChange }: RecipeDetailProps) {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  // Logged-out visitors can read the recipe, but not edit, delete or like it
+  const { user } = useAuth()
   const [recipe, setRecipe] = useState<Recipe | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -50,11 +53,11 @@ export default function RecipeDetail({ onFavoritesChange }: RecipeDetailProps) {
       ? { ...prev, isLiked: !wasLiked, likesCount: prev.likesCount + (wasLiked ? -1 : 1) }
       : prev
     )
-    onFavoritesChange(wasLiked ? -1 : 1)
+    onFavoritesChange?.(wasLiked ? -1 : 1)
 
     const request = wasLiked ? unlikeRecipe(recipeId) : likeRecipe(recipeId)
     request.catch(() => {
-      onFavoritesChange(wasLiked ? 1 : -1)
+      onFavoritesChange?.(wasLiked ? 1 : -1)
       setRecipe(prev => prev
         ? { ...prev, isLiked: wasLiked, likesCount: prev.likesCount + (wasLiked ? 1 : -1) }
         : prev
@@ -105,9 +108,11 @@ export default function RecipeDetail({ onFavoritesChange }: RecipeDetailProps) {
     <div className="detail">
 
       {/* Back */}
-      <button className="detail__back" onClick={() => navigate('/')}>
-        ← Retour aux recettes
-      </button>
+      {user && (
+        <button className="detail__back" onClick={() => navigate('/')}>
+          ← Retour aux recettes
+        </button>
+      )}
 
       {/* Thumbnail */}
       {recipe.thumbnail_url ? (
@@ -135,27 +140,31 @@ export default function RecipeDetail({ onFavoritesChange }: RecipeDetailProps) {
         </a>
       )}
 
-      {/* Actions */}
+      {/* Actions — logged-in users only */}
       <div className="detail__actions">
-        <button
-          className="btn-ghost"
-          onClick={() => navigate(`/recipes/${recipe.id}/edit`)}
-        >
-          ✏️ Modifier
-        </button>
-        <button
-          className="btn-ghost btn-ghost--danger"
-          onClick={handleDelete}
-          disabled={deleting}
-        >
-          {deleting ? '⏳ Suppression…' : '🗑 Supprimer'}
-        </button>
-        <button
-          className="btn-ghost"
-          onClick={handleLikeToggle}
-        >
-          {recipe.isLiked ? '❤️ Retirer des favoris' : '🤍 Ajouter aux favoris'}
-        </button>
+        {user && (
+          <>
+            <button
+              className="btn-ghost"
+              onClick={() => navigate(`/recipes/${recipe.id}/edit`)}
+            >
+              ✏️ Modifier
+            </button>
+            <button
+              className="btn-ghost btn-ghost--danger"
+              onClick={handleDelete}
+              disabled={deleting}
+            >
+              {deleting ? '⏳ Suppression…' : '🗑 Supprimer'}
+            </button>
+            <button
+              className="btn-ghost"
+              onClick={handleLikeToggle}
+            >
+              {recipe.isLiked ? '❤️ Retirer des favoris' : '🤍 Ajouter aux favoris'}
+            </button>
+          </>
+        )}
       </div>
 
       {/* Macros */}
