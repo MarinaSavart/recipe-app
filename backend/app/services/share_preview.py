@@ -22,9 +22,9 @@ PREVIEW_JPEG_QUALITY = 80
 # Decoded size cap before cropping: keeps memory low on the Raspberry Pi
 DECODE_MAX_SIZE = (2400, 2400)
 
-# A 5 MB upload can still be a huge image in pixels. Pillow raises
-# DecompressionBombError above twice this value: images over 50 Mpx are refused
-Image.MAX_IMAGE_PIXELS = 25_000_000
+# A 5 MB upload can still be a huge image in pixels: images over 25 Mpx are refused
+# before being decoded (opening an image only reads its header)
+MAX_SOURCE_PIXELS = 25_000_000
 # Bots fetch previews in bursts: at most 2 images decoded at once
 _render_slots = asyncio.Semaphore(2)
 
@@ -77,6 +77,8 @@ async def get_preview_image(recipe: Recipe) -> Path | None:
 def _render_preview(source: Path, target: Path) -> None:
     """Crops/resizes the photo to the preview size and saves it as a light JPEG."""
     with Image.open(source) as original:
+        if original.width * original.height > MAX_SOURCE_PIXELS:
+            raise ValueError(f"Image too large for a preview: {original.width}x{original.height}")
         # JPEG: decode directly at reduced scale instead of full resolution (no-op otherwise)
         original.draft("RGB", DECODE_MAX_SIZE)
         image = ImageOps.exif_transpose(original)

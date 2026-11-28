@@ -1,6 +1,7 @@
 import type { CiqualFood, Recipe, RecipeListItem, RecipeSearchItem, UpdateRecipePayload } from "../types/recipe"
 import type { Menu, MenuGenerateParams, MenuGuest, MenuItem, MenuListItem, ShoppingListItem } from "../types/menu"
 import { DEFAULT_GOALS, type SyncedNutritionalGoals } from "../types/profil"
+import { isPublicPath } from "../utils/auth"
 
 // The backend returns is_liked / likes_count in snake_case (like the rest of the JSON);
 // we convert them here to isLiked / likesCount to follow the camelCase convention
@@ -40,7 +41,8 @@ function authHeaders(): Record<string, string> {
 
 /**
  * Performs an authenticated JSON request against the backend API.
- * On a 401 with a stored token, clears the session and redirects to /login. On a 403,
+ * On a 401 with a stored token, clears the session and redirects to /login
+ * (or reloads a public page, e.g. a shared recipe, which visitors can still read). On a 403,
  * throws a generic "not authorized" error. On other non-OK responses,
  * throws an error built from the backend's error detail when available.
  *
@@ -62,7 +64,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     if (res.status === 401 && localStorage.getItem('token')) {
         localStorage.removeItem('token')
         localStorage.removeItem('user')
-        window.location.href = '/login'
+        // Expired session on a shared recipe link: show the public page, not the login
+        if (isPublicPath(window.location.pathname)) window.location.reload()
+        else window.location.href = '/login'
         throw new Error('Session expirée — veuillez vous reconnecter')
     }
 

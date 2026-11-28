@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import RecipeCard from '../components/RecipeCard'
+import { useAuth } from '../context/AuthContext'
 import { getRecipes } from '../services/api'
 import type { RecipeSearchItem } from '../types/recipe'
 import { CATEGORIES, type CategoryKey } from '../utils/categories'
 import { searchRecipesByTitleOrIngredient } from '../utils/recipeSearch'
 
 interface RecipeListProps {
-  onCountChange: (count: number) => void
-  /** Called with +1 / -1 when a recipe is liked / unliked */
-  onFavoritesChange: (delta: number) => void
+  /** Called with the number of recipes loaded (absent for logged-out visitors) */
+  onCountChange?: (count: number) => void
+  /** Called with +1 / -1 when a recipe is liked / unliked (absent for logged-out visitors) */
+  onFavoritesChange?: (delta: number) => void
 }
 
 /**
@@ -23,12 +25,14 @@ export default function RecipeList({ onCountChange, onFavoritesChange }: RecipeL
   const [error, setError] = useState<string | null>(null)
   const [activeCategory, setActiveCategory] = useState<CategoryKey | null>(null)
   const navigate = useNavigate()
+  // Logged-out visitors can browse and search, but not like or import
+  const { user } = useAuth()
 
   useEffect(() => {
     getRecipes(activeCategory ?? undefined)
       .then((data) => {
         setRecipes(data)
-        onCountChange(data.length)
+        onCountChange?.(data.length)
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false))
@@ -47,7 +51,7 @@ export default function RecipeList({ onCountChange, onFavoritesChange }: RecipeL
   /** Toggles a recipe's liked state in the local list and updates the favorites count. */
   function handleLikeToggle(id: number) {
     const target = recipes.find(r => r.id === id)
-    if (target) onFavoritesChange(target.isLiked ? -1 : 1)
+    if (target) onFavoritesChange?.(target.isLiked ? -1 : 1)
     setRecipes(prev => prev.map(r => r.id === id ? { ...r, isLiked: !r.isLiked } : r))
   }
 
@@ -56,7 +60,9 @@ export default function RecipeList({ onCountChange, onFavoritesChange }: RecipeL
       <div className="page-header">
         <h1 className="page-header__title">Toutes les <em>recettes</em></h1>
         <p className="page-header__sub">
-          Toutes tes recettes importées depuis n'importe quelle plateforme !
+          {user
+            ? "Toutes tes recettes importées depuis n'importe quelle plateforme !"
+            : 'Des recettes importées depuis Instagram, TikTok, YouTube et le web.'}
         </p>
       </div>
 
@@ -111,14 +117,16 @@ export default function RecipeList({ onCountChange, onFavoritesChange }: RecipeL
             <div className="empty">
               <div className="empty__icon">🍳</div>
               <div className="empty__title">Aucune recette pour l'instant</div>
-              <div className="empty__sub">
-                <button
-                  className="btn-ghost empty__cta"
-                  onClick={() => navigate('/import')}
-                >
-                  ⚡ Importer ma première recette
-                </button>
-              </div>
+              {user && (
+                <div className="empty__sub">
+                  <button
+                    className="btn-ghost empty__cta"
+                    onClick={() => navigate('/import')}
+                  >
+                    ⚡ Importer ma première recette
+                  </button>
+                </div>
+              )}
             </div>
           ) : results.length === 0 ? (
             <div className="empty">
@@ -132,7 +140,7 @@ export default function RecipeList({ onCountChange, onFavoritesChange }: RecipeL
                 key={recipe.id}
                 recipe={recipe}
                 isLiked={recipe.isLiked}
-                onLikeToggle={handleLikeToggle}
+                onLikeToggle={user ? handleLikeToggle : undefined}
                 matchedIngredients={matchedIngredients}
               />
             ))

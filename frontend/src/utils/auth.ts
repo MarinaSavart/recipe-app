@@ -13,8 +13,12 @@ export function redirectAfterAuth(state: unknown): string {
   return '/'
 }
 
-/** True for a recipe detail page (/recipes/42), which anyone can view without logging in. */
-export function isPublicRecipePath(pathname: string): boolean {
+/**
+ * True for the pages anyone can view without logging in: the home page (all recipes)
+ * and a recipe detail page (/recipes/42).
+ */
+export function isPublicPath(pathname: string): boolean {
+  if (pathname === '/') return true
   const match = matchPath('/recipes/:id', pathname)
   return match !== null && /^\d+$/.test(match.params.id ?? '')
 }

@@ -919,6 +919,10 @@
     font-weight: 700;
     color: $amber;
     white-space: nowrap;
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
 
     span { color: $text; font-style: italic; }
   }
